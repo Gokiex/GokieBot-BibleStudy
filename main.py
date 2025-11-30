@@ -518,8 +518,12 @@ active_messages = load_active_messages()
 
 async def update_all_schedule_messages():
     global active_messages
+
+    # Reload from disk to ensure we have the latest tracked messages, even if
+    # another thread/process has updated the file.
+    active_messages = load_active_messages()
     messages_to_remove = []
-    
+
     for msg_info in active_messages:
         try:
             guild = bot.get_guild(msg_info["guild_id"])
@@ -540,9 +544,11 @@ async def update_all_schedule_messages():
                 messages_to_remove.append(msg_info)
             except discord.Forbidden:
                 messages_to_remove.append(msg_info)
-        except Exception:
-            pass
-    
+        except Exception as e:
+            # Log unexpected errors instead of silently swallowing them so we
+            # can diagnose why messages might not update.
+            print(f"Error updating schedule message {msg_info.get('message_id')}: {e}")
+
     for msg_info in messages_to_remove:
         if msg_info in active_messages:
             active_messages.remove(msg_info)
